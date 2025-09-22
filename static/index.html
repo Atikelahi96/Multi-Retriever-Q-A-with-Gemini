@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Retriever Q&A with Gemini</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: slideDown 0.8s ease-out;
+        }
+
+        .header h1 {
+            color: white;
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            color: rgba(255,255,255,0.8);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        .search-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            animation: slideUp 0.8s ease-out 0.2s both;
+        }
+
+        .search-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .input-group {
+            position: relative;
+        }
+
+        .input-group label {
+            position: absolute;
+            top: -8px;
+            left: 15px;
+            background: white;
+            padding: 0 8px;
+            color: #667eea;
+            font-weight: 500;
+            font-size: 0.9rem;
+            z-index: 1;
+        }
+
+        .question-input {
+            width: 100%;
+            padding: 20px;
+            border: 2px solid #e1e5e9;
+            border-radius: 15px;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            resize: vertical;
+            min-height: 120px;
+            font-family: inherit;
+        }
+
+        .question-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+            transform: translateY(-2px);
+        }
+
+        .options-row {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: #667eea;
+        }
+
+        .number-input {
+            padding: 12px 16px;
+            border: 2px solid #e1e5e9;
+            border-radius: 10px;
+            width: 100px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .number-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .submit-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 16px 40px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            align-self: flex-start;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .submit-btn:active {
+            transform: translateY(0);
+        }
+
+        .submit-btn.loading {
+            pointer-events: none;
+        }
+
+        .submit-btn.loading::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+
+        .results-section {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            animation: slideUp 0.8s ease-out 0.4s both;
+            display: none;
+        }
+
+        .results-section.show {
+            display: block;
+        }
+
+        .answer-box {
+            background: linear-gradient(135deg, #f8f9ff 0%, #f1f3ff 100%);
+            border-left: 4px solid #667eea;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .answer-box h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .answer-text {
+            color: #555;
+            line-height: 1.7;
+            font-size: 1.05rem;
+        }
+
+        .sources-section h3 {
+            color: #333;
+            margin-bottom: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .source-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .source-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+            border: 1px solid #f0f0f0;
+            animation: fadeInUp 0.6s ease-out;
+        }
+
+        .source-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+        }
+
+        .source-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 1.1rem;
+        }
+
+        .source-url {
+            color: #667eea;
+            font-size: 0.9rem;
+            margin-bottom: 12px;
+            word-break: break-all;
+        }
+
+        .source-snippet {
+            color: #666;
+            line-height: 1.6;
+            font-size: 0.95rem;
+        }
+
+        .loading-spinner {
+            display: none;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        .loading-spinner.show {
+            display: flex;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        .error-message {
+            background: #fee;
+            color: #c33;
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid #c33;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+            animation: slideDown 0.5s ease-out;
+        }
+
+        /* Animations */
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @keyframes shimmer {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        /* Responsive Design */
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .search-section, .results-section {
+                padding: 25px;
+                border-radius: 15px;
+            }
+
+            .options-row {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .source-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .question-input {
+                min-height: 100px;
+            }
+        }
+
+        /* Floating particles background */
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            overflow: hidden;
+        }
+
+        .particle {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            animation: float 6s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(180deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+    
+    <div class="container">
+        <header class="header">
+            <h1>Multi-Retriever Q&A</h1>
+            <p>Powered by Gemini AI with ArXiv, Tavily, and Wikipedia integration</p>
+        </header>
+
+        <section class="search-section">
+            <form class="search-form" id="searchForm">
+                <div class="input-group">
+                    <label for="question">Your Question</label>
+                    <textarea 
+                        id="question" 
+                        class="question-input" 
+                        placeholder="Ask anything... I'll search through ArXiv papers, web sources, and Wikipedia to find you the best answer."
+                        required
+                    ></textarea>
+                </div>
+
+                <div class="options-row">
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="includeSources" checked>
+                        <label for="includeSources">Include source documents</label>
+                    </div>
+                    
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <label for="maxDocs">Max docs per source:</label>
+                        <input type="number" id="maxDocs" class="number-input" value="5" min="1" max="10">
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <span id="btnText">Search & Analyze</span>
+                </button>
+            </form>
+
+            <div class="error-message" id="errorMessage"></div>
+        </section>
+
+        <div class="loading-spinner" id="loadingSpinner">
+            <div class="spinner"></div>
+        </div>
+
+        <section class="results-section" id="resultsSection">
+            <div class="answer-box" id="answerBox">
+                <h3>Answer</h3>
+                <div class="answer-text" id="answerText"></div>
+            </div>
+
+            <div class="sources-section" id="sourcesSection">
+                <h3>📚 Source Documents</h3>
+                <div class="source-grid" id="sourceGrid"></div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        // Create floating particles
+        function createParticles() {
+            const particlesContainer = document.getElementById('particles');
+            const particleCount = 20;
+
+            for (let i = 0; i < particleCount; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                
+                const size = Math.random() * 4 + 2;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 6 + 's';
+                particle.style.animationDuration = (Math.random() * 3 + 4) + 's';
+                
+                particlesContainer.appendChild(particle);
+            }
+        }
+
+        // API call function
+        async function askQuestion(questionData) {
+            const response = await fetch('/ask', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(questionData)
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            return await response.json();
+        }
+
+        // Display results function
+        function displayResults(data) {
+            const resultsSection = document.getElementById('resultsSection');
+            const answerText = document.getElementById('answerText');
+            const sourceGrid = document.getElementById('sourceGrid');
+            const sourcesSection = document.getElementById('sourcesSection');
+
+            // Display answer
+            answerText.textContent = data.answer;
+
+            // Display sources
+            if (data.docs && data.docs.length > 0) {
+                sourceGrid.innerHTML = '';
+                data.docs.forEach((doc, index) => {
+                    const sourceCard = document.createElement('div');
+                    sourceCard.className = 'source-card';
+                    sourceCard.style.animationDelay = (index * 0.1) + 's';
+                    
+                    sourceCard.innerHTML = `
+                        <div class="source-title">${doc.title || `Document ${index + 1}`}</div>
+                        ${doc.source ? `<div class="source-url">${doc.source}</div>` : ''}
+                        <div class="source-snippet">${doc.snippet}</div>
+                    `;
+                    
+                    sourceGrid.appendChild(sourceCard);
+                });
+                sourcesSection.style.display = 'block';
+            } else {
+                sourcesSection.style.display = 'none';
+            }
+
+            resultsSection.classList.add('show');
+        }
+
+        // Show error function
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.add('show');
+            setTimeout(() => {
+                errorDiv.classList.remove('show');
+            }, 5000);
+        }
+
+        // Form submission handler
+        document.getElementById('searchForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const question = document.getElementById('question').value.trim();
+            const includeSources = document.getElementById('includeSources').checked;
+            const maxDocs = parseInt(document.getElementById('maxDocs').value);
+            
+            if (!question) {
+                showError('Please enter a question');
+                return;
+            }
+
+            // Show loading state
+            const submitBtn = document.getElementById('submitBtn');
+            const btnText = document.getElementById('btnText');
+            const loadingSpinner = document.getElementById('loadingSpinner');
+            const resultsSection = document.getElementById('resultsSection');
+            
+            submitBtn.classList.add('loading');
+            btnText.textContent = 'Searching...';
+            loadingSpinner.classList.add('show');
+            resultsSection.classList.remove('show');
+
+            try {
+                const questionData = {
+                    question: question,
+                    include_sources: includeSources,
+                    max_docs_per_retriever: maxDocs
+                };
+
+                const result = await askQuestion(questionData);
+                displayResults(result);
+                
+            } catch (error) {
+                console.error('Error:', error);
+                showError('Sorry, there was an error processing your question. Please try again.');
+            } finally {
+                // Reset loading state
+                submitBtn.classList.remove('loading');
+                btnText.textContent = 'Search & Analyze';
+                loadingSpinner.classList.remove('show');
+            }
+        });
+
+        // Auto-resize textarea
+        const textarea = document.getElementById('question');
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = Math.max(120, this.scrollHeight) + 'px';
+        });
+
+        // Initialize particles when page loads
+        document.addEventListener('DOMContentLoaded', createParticles);
+
+        // Add some sample questions for demo
+        const sampleQuestions = [
+            "What are the latest developments in quantum computing?",
+            "Explain the concept of machine learning transformers",
+            "How does climate change affect ocean currents?",
+            "What are the applications of CRISPR gene editing?",
+            "Tell me about recent advances in renewable energy"
+        ];
+
+        // Add placeholder cycling
+        let placeholderIndex = 0;
+        setInterval(() => {
+            const textarea = document.getElementById('question');
+            if (textarea.value === '') {
+                textarea.placeholder = `Ask anything... For example: "${sampleQuestions[placeholderIndex]}"`;
+                placeholderIndex = (placeholderIndex + 1) % sampleQuestions.length;
+            }
+        }, 4000);
+    </script>
+</body>
+</html>

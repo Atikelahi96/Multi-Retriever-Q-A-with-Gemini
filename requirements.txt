@@ -1,0 +1,14 @@
+fastapi>=0.95
+uvicorn[standard]>=0.22
+python-dotenv>=1.0
+
+# LangChain with Google GenAI extra
+langchain[google-genai]
+
+# Community retrievers and related helper packages
+langchain-community
+
+# Retriever helper packages (installed as separate PyPI packages)
+wikipedia
+tavily-python
+arxiv
