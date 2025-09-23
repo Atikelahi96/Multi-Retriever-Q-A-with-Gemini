@@ -47,17 +47,13 @@ llm = init_chat_model("gemini-2.5-flash", model_provider="google_genai")
 app = FastAPI(title="Multi-Retriever Q&A with Gemini")
 
 # ----------------- CORS configuration -----------------
-# Recommended: set ALLOWED_ORIGINS in your Render env (comma-separated), e.g.:
-# ALLOWED_ORIGINS="https://your-frontend.com,https://www.your-frontend.com"
-# If ALLOWED_ORIGINS is not set, this defaults to "*" (allow-all) but will disable credentials.
-_allowed = os.getenv("ALLOWED_ORIGINS", "*").strip()
-if _allowed == "*" or _allowed == "":
-    _allow_origins = ["*"]
-    _allow_credentials = False  # browsers block credentials with allow_origins ["*"]
-else:
-    # split comma-separated list, strip whitespace
-    _allow_origins = [o.strip() for o in _allowed.split(",") if o.strip()]
-    _allow_credentials = True
+# Explicitly allow your frontend and site origins so browser preflight (OPTIONS) succeeds.
+# DO NOT set allow_origins=["*"] if you intend to use credentials (cookies/auth).
+_allow_origins = [
+    "https://restaurant-voice-agent.vercel.app",
+    "https://restaurant-voice-agent-44py.onrender.com",
+]
+_allow_credentials = True
 
 app.add_middleware(
     CORSMiddleware,
