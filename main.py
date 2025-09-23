@@ -16,6 +16,9 @@ from langchain_community.retrievers import ArxivRetriever, TavilySearchAPIRetrie
 from langchain.chat_models import init_chat_model
 from langchain.schema import HumanMessage  # used to build chat messages; adjust if your version differs
 
+# CORS middleware import
+from fastapi.middleware.cors import CORSMiddleware
+
 load_dotenv()  # loads .env into environment
 
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
@@ -42,6 +45,28 @@ llm = init_chat_model("gemini-2.5-flash", model_provider="google_genai")
 
 # FastAPI app
 app = FastAPI(title="Multi-Retriever Q&A with Gemini")
+
+# ----------------- CORS configuration -----------------
+# Recommended: set ALLOWED_ORIGINS in your Render env (comma-separated), e.g.:
+# ALLOWED_ORIGINS="https://your-frontend.com,https://www.your-frontend.com"
+# If ALLOWED_ORIGINS is not set, this defaults to "*" (allow-all) but will disable credentials.
+_allowed = os.getenv("ALLOWED_ORIGINS", "*").strip()
+if _allowed == "*" or _allowed == "":
+    _allow_origins = ["*"]
+    _allow_credentials = False  # browsers block credentials with allow_origins ["*"]
+else:
+    # split comma-separated list, strip whitespace
+    _allow_origins = [o.strip() for o in _allowed.split(",") if o.strip()]
+    _allow_credentials = True
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allow_origins,
+    allow_credentials=_allow_credentials,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
+# -----------------------------------------------------
 
 # Mount static files directory
 app.mount("/static", StaticFiles(directory="static"), name="static")
