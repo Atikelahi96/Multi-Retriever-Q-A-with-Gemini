@@ -135,9 +135,16 @@ def extract_text_from_llm_result(result) -> (str, Dict[str, Any]):
     if isinstance(result, str):
         return result, {"raw": str(result)}
 
-    # If llm returned a list-like with message objects
+    # If result is a list of messages (most common case for newer LangChain versions)
+    if isinstance(result, (list, tuple)) and len(result) > 0:
+        candidate = result[0]
+        # Try to get content from the message
+        text = getattr(candidate, "content", None) or getattr(candidate, "text", None)
+        if text:
+            return text, {"message_type": type(candidate).__name__}
+
+    # If llm returned a ChatResult-like with .generations
     try:
-        # e.g., result is ChatResult-like with .generations
         if hasattr(result, "generations"):
             gens = result.generations
             # gens could be nested lists: gens[0][0].text or .message.content
@@ -145,21 +152,35 @@ def extract_text_from_llm_result(result) -> (str, Dict[str, Any]):
                 first = gens[0][0]
                 text = getattr(first, "text", None) or getattr(first, "message", None) and getattr(first.message, "content", None)
                 if text:
-                    return text, {"generations": gens}
+                    return text, {"generations": "found"}
             except Exception:
                 pass
-
-        # If result is a list of messages e.g., [AIMessage(...)])
-        if isinstance(result, (list, tuple)) and len(result) > 0:
-            candidate = result[0]
-            text = getattr(candidate, "content", None) or getattr(candidate, "text", None)
-            if text:
-                return text, {"raw_lst_first": repr(candidate)}
     except Exception:
         pass
 
-    # Fallback: return repr
-    return str(result), {"raw": repr(result)}
+    # If result has direct content attribute (some LangChain message objects)
+    if hasattr(result, "content"):
+        return result.content, {"direct_content": True}
+
+    # Try to handle single message objects directly
+    if hasattr(result, "text"):
+        return result.text, {"direct_text": True}
+
+    # Fallback: convert to string and try to extract content
+    result_str = str(result)
+    # Try to extract content from string representation if it looks like a message object
+    if "content='" in result_str:
+        try:
+            # Extract content between content=' and the next ' that's not escaped
+            import re
+            match = re.search(r"content='([^']*(?:\\'[^']*)*)'", result_str)
+            if match:
+                content = match.group(1).replace("\\'", "'")  # Unescape single quotes
+                return content, {"extracted_from_str": True}
+        except Exception:
+            pass
+    
+    return result_str, {"raw": repr(result)}
 
 
 async def call_llm_blocking(prompt_text: str):

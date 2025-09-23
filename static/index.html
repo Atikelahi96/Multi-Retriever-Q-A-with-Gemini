@@ -208,6 +208,32 @@
             font-size: 1.05rem;
         }
 
+        .answer-text ul {
+            margin: 15px 0;
+            padding-left: 20px;
+        }
+
+        .answer-text li {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .answer-text p {
+            margin: 12px 0;
+        }
+
+        .citation {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: inline-block;
+            margin: 0 2px;
+            box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+        }
+
         .sources-section h3 {
             color: #333;
             margin-bottom: 20px;
@@ -454,6 +480,49 @@
     </div>
 
     <script>
+        // Format answer text with proper HTML rendering
+        function formatAnswerText(text) {
+            if (!text) return '';
+            
+            // Clean up any raw text artifacts - more robust cleaning
+            let cleanText = text
+                .replace(/^content='/, '')      // Remove content=' at start
+                .replace(/'$/, '')              // Remove trailing '
+                .replace(/\\n/g, '\n')          // Convert \\n to actual newlines
+                .replace(/\\\'/g, "'")          // Unescape single quotes
+                .trim();                        // Remove extra whitespace
+            
+            // Convert markdown-style formatting to HTML
+            cleanText = cleanText
+                // Convert bullet points
+                .replace(/^\* (.+)$/gm, '<li>$1</li>')
+                // Convert citations - handle both [Doc X] and **[Doc X]**
+                .replace(/\*\*\[Doc (\d+)\]\*\*/g, '<span class="citation">[Doc $1]</span>')
+                .replace(/\[Doc (\d+)\]/g, '<span class="citation">[Doc $1]</span>')
+                // Convert line breaks to proper spacing
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/\n/g, '<br>');
+            
+            // Wrap bullet points in ul tags
+            if (cleanText.includes('<li>')) {
+                // Find all sequences of list items and wrap them
+                cleanText = cleanText.replace(/(<li>.*?<\/li>(?:<br><li>.*?<\/li>)*)/g, (match) => {
+                    // Clean up <br> tags between list items
+                    const cleanMatch = match.replace(/<br>/g, '');
+                    return `<ul>${cleanMatch}</ul>`;
+                });
+            }
+            
+            // Wrap in paragraphs if not already wrapped
+            if (!cleanText.startsWith('<p>') && !cleanText.startsWith('<ul>')) {
+                cleanText = `<p>${cleanText}</p>`;
+            } else if (!cleanText.startsWith('<p>') && !cleanText.startsWith('<ul>')) {
+                cleanText = `<p>${cleanText}</p>`;
+            }
+            
+            return cleanText;
+        }
+
         // Create floating particles
         function createParticles() {
             const particlesContainer = document.getElementById('particles');
@@ -499,8 +568,8 @@
             const sourceGrid = document.getElementById('sourceGrid');
             const sourcesSection = document.getElementById('sourcesSection');
 
-            // Display answer
-            answerText.textContent = data.answer;
+            // Display answer with proper formatting
+            answerText.innerHTML = formatAnswerText(data.answer);
 
             // Display sources
             if (data.docs && data.docs.length > 0) {
